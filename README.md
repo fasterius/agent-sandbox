@@ -306,9 +306,10 @@ agent-sandbox --closed opencode
 The agent container has no direct route to the internet. Claude Code can only
 reach a proxy (tinyproxy), which only allows the hosts in
 [`proxy/model-claude`](./proxy/model-claude). OpenCode can only reach the
-forwarder to the model server, so its model catalogue fetching and language
-server downloads are disabled in this mode, and the search services aren't
-started, so there's no web search either.
+forwarder to the model server, so its language server downloads are disabled in
+this mode, and the search services aren't started, so there's no web search
+either. Its model catalogue (from models.dev) is disabled in both modes, as the
+models are defined in your own config.
 
 ### Git
 

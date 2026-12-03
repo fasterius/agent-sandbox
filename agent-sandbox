@@ -2,10 +2,10 @@
 set -euo pipefail
 
 # Run an agent in the sandbox with the current directory as the project. In the
-# `open` mode the agent has unrestricted egress
-# (`compose/<agent>-egress-open.yml` is layered on top of `compose/<agent>.yml`
-# to drop the proxy); in the `closed` mode the agent can only reach its model,
-# through the proxy for a remote one.
+# `closed` mode (`compose/<agent>.yml`) the agent can only reach its model:
+# Claude Code through a proxy, OpenCode through a forwarder to the model server.
+# In the `open` mode, `compose/<agent>-egress-open.yml` is layered on top to
+# give the agent unrestricted egress, and for OpenCode to add web search.
 
 usage() {
     [[ "$1" -eq 0 ]] || exec >&2
@@ -161,34 +161,36 @@ if [[ "$EGRESS" == "open" ]]; then
     COMPOSE_FILE="$COMPOSE_FILE:$SANDBOX_DIR/compose/$AGENT-egress-open.yml"
 fi
 
-# The API key of OpenCode's model server; without one in the default location,
-# an empty file is used instead, for a server without a key
-if [[ -n "${SANDBOX_LLM_API_KEY_FILE:-}" ]]; then
-    [[ -f "$SANDBOX_LLM_API_KEY_FILE" ]] ||
-        die "API key file '$SANDBOX_LLM_API_KEY_FILE' does not exist"
-    LLM_API_KEY_FILE="$SANDBOX_LLM_API_KEY_FILE"
-elif [[ -f "$HOME/.local/share/llama.cpp/api-key" ]]; then
-    LLM_API_KEY_FILE="$HOME/.local/share/llama.cpp/api-key"
-else
-    LLM_API_KEY_FILE="$DATA_DIR/no-api-key"
-    mkdir -p "$DATA_DIR"
-    touch "$LLM_API_KEY_FILE"
-fi
-export LLM_API_KEY_FILE
-
-# The model server that OpenCode's forwarder connects to: the one on port 8080
-# of the host, unless `SANDBOX_LLM_URL` (_e.g._ `https://llm.example.net`) names
-# a remote one
-LLM_UPSTREAM="tcp-connect:host.docker.internal:8080"
-if [[ "$AGENT" == opencode && -n "${SANDBOX_LLM_URL:-}" ]]; then
-    LLM_UPSTREAM="$(llm_upstream "$SANDBOX_LLM_URL")" || exit 1
-fi
-export LLM_UPSTREAM
-
-# OpenCode's web search through SearXNG, only in the `open` mode
 WEB_SEARCH=false
-if [[ "$AGENT" == opencode && "$EGRESS" == open ]]; then
-    WEB_SEARCH=true
+if [[ "$AGENT" == opencode ]]; then
+    # The API key of the model server; without one in the default location, an
+    # empty file is used instead, for a server without a key
+    if [[ -n "${SANDBOX_LLM_API_KEY_FILE:-}" ]]; then
+        [[ -f "$SANDBOX_LLM_API_KEY_FILE" ]] ||
+            die "API key file '$SANDBOX_LLM_API_KEY_FILE' does not exist"
+        LLM_API_KEY_FILE="$SANDBOX_LLM_API_KEY_FILE"
+    elif [[ -f "$HOME/.local/share/llama.cpp/api-key" ]]; then
+        LLM_API_KEY_FILE="$HOME/.local/share/llama.cpp/api-key"
+    else
+        LLM_API_KEY_FILE="$DATA_DIR/no-api-key"
+        mkdir -p "$DATA_DIR"
+        touch "$LLM_API_KEY_FILE"
+    fi
+    export LLM_API_KEY_FILE
+
+    # The model server that the forwarder connects to: the one on port 8080 of
+    # the host, unless `SANDBOX_LLM_URL` (_e.g._ `https://llm.example.net`)
+    # names a remote one
+    LLM_UPSTREAM="tcp-connect:host.docker.internal:8080"
+    if [[ -n "${SANDBOX_LLM_URL:-}" ]]; then
+        LLM_UPSTREAM="$(llm_upstream "$SANDBOX_LLM_URL")" || exit 1
+    fi
+    export LLM_UPSTREAM
+
+    # Web search through SearXNG, only in the `open` mode
+    if [[ "$EGRESS" == open ]]; then
+        WEB_SEARCH=true
+    fi
 fi
 
 # Claude Code logs in with a long-lived token from `claude setup-token`, which

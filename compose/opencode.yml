@@ -37,7 +37,7 @@ services:
     # other; the platform itself is set in `common.yml`
     image: opencode-sandbox:${SANDBOX_ARCH:?SANDBOX_ARCH must be set}
     environment:
-      # Skip network features that can't work without egress
+      # Skip network features that can't work without egress or aren't needed
       OPENCODE_DISABLE_AUTOUPDATE: "true"
       OPENCODE_DISABLE_MODELS_FETCH: "true"
       OPENCODE_DISABLE_LSP_DOWNLOAD: "true"

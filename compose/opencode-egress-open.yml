@@ -4,8 +4,9 @@
 services:
   opencode:
     environment:
-      # Enable network features that are disabled in the closed mode
-      OPENCODE_DISABLE_MODELS_FETCH: "false"
+      # Enable language server downloads, which are disabled in the closed mode;
+      # the model catalogue stays disabled, as the models are defined in the
+      # user's config
       OPENCODE_DISABLE_LSP_DOWNLOAD: "false"
       # The connection to `searxng-mcp`
       OPENCODE_CONFIG: /etc/opencode/egress-open.jsonc

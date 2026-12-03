@@ -13,5 +13,11 @@
                 "apiKey": "{file:/run/secrets/llm-api-key}"
             }
         }
+    },
+    // Disable OpenCode's built-in web search (which goes through commercial
+    // search APIs that link queries to an account); use the project's own
+    // SearXNG instance instead
+    "permission": {
+        "websearch": "deny"
     }
 }

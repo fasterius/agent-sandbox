@@ -185,6 +185,12 @@ if [[ "$AGENT" == opencode && -n "${SANDBOX_LLM_URL:-}" ]]; then
 fi
 export LLM_UPSTREAM
 
+# OpenCode's web search through SearXNG, only in the `open` mode
+WEB_SEARCH=false
+if [[ "$AGENT" == opencode && "$EGRESS" == open ]]; then
+    WEB_SEARCH=true
+fi
+
 # Claude Code logs in with a long-lived token from `claude setup-token`, which
 # only gives access to the model; it's read from a file on the host and passed
 # on in the environment. Only a `--shell` runs without it, _e.g._ to create one
@@ -258,7 +264,7 @@ done
 # with a description of the sandbox and its egress mode into the agent's
 # personal instructions file
 GENERATED_INSTRUCTIONS="$PROJECT_DATA/instructions-$AGENT-$EGRESS.md"
-generate_instructions "$SANDBOX_ARCH" "$EGRESS" \
+generate_instructions "$SANDBOX_ARCH" "$EGRESS" "$WEB_SEARCH" \
     "$CONFIG_DIR/AGENTS.md" "$USER_AGENT_CONFIG/$INSTRUCTIONS" \
     > "$GENERATED_INSTRUCTIONS"
 mount_config "$GENERATED_INSTRUCTIONS" "$INSTRUCTIONS"

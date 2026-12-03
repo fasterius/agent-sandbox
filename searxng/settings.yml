@@ -1,0 +1,65 @@
+# SearXNG's settings,  mounted read-only into the `searxng` service; anything
+# not set here keeps SearXNG's defaults. A search without a category only goes
+# to the `general` engines, so that the others only see queries meant for them.
+use_default_settings:
+  engines:
+    keep_only:
+      # General: every search without a category or shortcut
+      - duckduckgo
+      - brave
+      # Science: `!science`, or each engine's shortcut (_e.g._ `!pub`)
+      - pubmed
+      - europepmc
+      - arxiv
+      - semantic scholar
+      - crossref
+      # IT: `!it`, or each engine's shortcut (_e.g._ `!pypi`)
+      - anaconda
+      - pypi
+      - stackoverflow
+      - mankier
+      # Only with their shortcuts (`!gh` and `!dh`), as they could link
+      # searches to an account logged in from the same address
+      - github
+      - docker hub
+
+general:
+  instance_name: "agent-sandbox"
+  enable_metrics: false
+
+search:
+  autocomplete: ""
+  # JSON is what `mcp-searxng` uses
+  formats:
+    - html
+    - json
+
+server:
+  # The instance is only reachable from the project's internal network, so the
+  # protections for public instances aren't needed
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  # Required by SearXNG, which uses it to sign links (_e.g._ for its image proxy
+  # endpoint, which is always active); a fixed value is enough, as only OpenCode
+  # can reach the instance, and only in the `open` mode, where it has internet
+  # access of its own. If the instance is ever made reachable from elsewhere
+  # (_e.g._ by publishing its port), use a random secret instead
+  secret_key: "agent-sandbox"
+
+valkey:
+  url: false
+
+engines:
+  - name: brave
+    disabled: false
+  - name: crossref
+    disabled: false
+    # Down from 30 seconds, as a search waits for its slowest engine
+    timeout: 10.0
+  - name: anaconda
+    disabled: false
+  - name: github
+    categories: [repos]
+  - name: docker hub
+    categories: [containers]

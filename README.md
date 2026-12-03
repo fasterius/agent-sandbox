@@ -33,10 +33,10 @@ some of them. In particular:
 
 ## Requirements
 
-- Docker Engine 23 and Docker Compose 2.33 or later.
+- Docker Engine 25 and Docker Compose 2.33 or later.
 - For OpenCode: a model server with an OpenAI-compatible API, on port 8080 of
-  the host or on a remote host (see
-  [OpenCode with a local model](#opencode-with-a-local-model)).
+  the host or on a remote host (see [OpenCode with a local
+  model](#opencode-with-a-local-model)).
 
 ## Installation
 
@@ -110,7 +110,8 @@ changed from within the agent that are stored in them aren't saved; edit them
 here instead. Don't add directories that the agent writes its own data to, such
 as Claude Code's `projects/` or `plugins/`.
 
-For an example configuration, see [here](https://github.com/fasterius/dotfiles/tree/main/agent-sandbox).
+For an example configuration, see
+[here](https://github.com/fasterius/dotfiles/tree/main/agent-sandbox).
 
 ### Blocked directories
 
@@ -132,7 +133,9 @@ read-only into the container. It combines, in order:
    sandbox, with the container's architecture filled in.
 4. In the `closed` mode,
    [`instructions/egress-closed.md`](./instructions/egress-closed.md): the
-   network restrictions.
+   network restrictions; for OpenCode in the `open` mode,
+   [`instructions/web-search.md`](./instructions/web-search.md): how to use web
+   search.
 
 The generated files are kept in the project's directory inside
 `~/.local/share/agent-sandbox/projects/`. These instructions only cover what
@@ -210,10 +213,46 @@ To use the same theme in all projects, set it in a per-user `tui.json` (_e.g._
 `"theme": "solarized"`); a theme chosen with `/theme` is only stored in that
 project's home directory.
 
+#### SearXNG web search
+
+In the `open` mode, OpenCode searches the web through the project's own
+[SearXNG](https://docs.searxng.org) instance, a metasearch engine that passes
+each search on to a set of search engines and merges their results, without an
+account or API key. Two supporting services provide it: `searxng`, the only one
+of them with internet access, and `searxng-mcp`, an MCP server
+([`mcp-searxng`](https://github.com/ihor-sokoliuk/mcp-searxng)) that can only
+reach SearXNG and gives OpenCode a single search tool,
+`search_searxng_web_search`. OpenCode connects to it with
+[`opencode/opencode-egress-open.jsonc`](./opencode/opencode-egress-open.jsonc),
+which is loaded with `OPENCODE_CONFIG`, and the agent's instructions explain how
+to use it (see [`instructions/web-search.md`](./instructions/web-search.md)).
+Both services run wherever the sandbox runs, also when the model server is on
+another host. In the `closed` mode they aren't started, so there's no web search
+at all.
+
+The search engines are set in [`searxng/settings.yml`](./searxng/settings.yml).
+A search without a shortcut only goes to the general engines (DuckDuckGo and
+Brave). The science engines (PubMed, Europe PMC, arXiv, Semantic Scholar and
+Crossref) and the IT engines (Anaconda.org, PyPI, Stack Overflow and ManKier)
+only get the queries that ask for them with a shortcut, such as `!science`,
+`!it` or `!pub`, and GitHub and Docker Hub are only searched with theirs (`!gh`
+and `!dh`). Wikipedia isn't included, as SearXNG would have to send it contact
+details with every search; the general engines should find its articles anyway.
+
+SearXNG sends no cookies and runs no scripts, so a search engine only sees each
+query, the time and the IP address of the computer that runs the sandbox.
+OpenCode's built-in `websearch` tool, which uses commercial search APIs that
+link queries to an account, is disabled in the system config.
+
+The MCP server is pinned to a version in
+[`compose/opencode-egress-open.yml`](./compose/opencode-egress-open.yml), as
+it's a third-party project that changes often; to update it, check its changelog
+and change the version of its `image` there.
+
 ### Isolation
 
 All containers run with all Linux capabilities dropped (`cap_drop: ALL`),
-`no-new-privileges` and Docker's default seccomp profile (`seccomp:builtin`),
+`no-new-privileges` and Docker's default _seccomp_ profile (`seccomp:builtin`),
 which blocks system calls that containers don't need, such as creating user
 namespaces. The agent containers also have memory, CPU and PID limits (see
 [Options](#options)).
@@ -235,11 +274,11 @@ Agents in different projects therefore share no writable files: one project's
 agent can't read another's session history, and nothing it leaves in its home
 directory, such as a skill, plugin or shell setting, reaches other projects.
 Each project also gets its own Compose project, with its own networks and
-supporting services (the proxy for Claude Code and the forwarder to the model
-server for OpenCode), so agents in different projects can't reach each other
-over the network either. What's still shared is read-only: the images, your
-per-user configuration and the agent instructions, plus the model server for
-OpenCode.
+supporting services (the proxy for Claude Code, and the forwarder to the model
+server and, in the `open` mode, the search services for OpenCode), so agents in
+different projects can't reach each other over the network either. What's still
+shared is read-only: the images, your per-user configuration and the agent
+instructions, plus the model server for OpenCode.
 
 A project's data is kept together in its directory in
 `~/.local/share/agent-sandbox/projects/`, along with the project's path and the
@@ -253,7 +292,8 @@ directory there; move its data along by renaming the old one to the new ID.
 The default `open` mode runs the agent with no egress limits. The other
 hardening (see [Isolation](#isolation)) still applies; only the network
 restriction is lifted. For OpenCode, the model server is still reached through
-the forwarder.
+the forwarder, and web search goes through the project's own SearXNG instance
+(see [OpenCode's web search](#opencodes-web-search)).
 
 #### Closed
 
@@ -267,7 +307,8 @@ The agent container has no direct route to the internet. Claude Code can only
 reach a proxy (tinyproxy), which only allows the hosts in
 [`proxy/model-claude`](./proxy/model-claude). OpenCode can only reach the
 forwarder to the model server, so its model catalogue fetching and language
-server downloads are disabled in this mode.
+server downloads are disabled in this mode, and the search services aren't
+started, so there's no web search either.
 
 ### Git
 
@@ -329,13 +370,18 @@ For the `amd64` image, replace both `arm64` with `amd64`. The image names must
 match the `image` of the agent in `compose/<agent>.yml`, or the new image isn't
 used. The build arguments give the image's user your user and group IDs, which
 it needs on Linux to write to your project and its home directory. Also pull the
-latest images of the supporting services, the proxy for Claude Code and the
-forwarder to the model server for OpenCode:
+latest images of the supporting services, the proxy for Claude Code, and the
+forwarder to the model server and SearXNG for OpenCode:
 
 ```bash
 docker pull kalaksi/tinyproxy:latest
 docker pull alpine/socat:latest
+docker pull searxng/searxng:latest
 ```
+
+Pull SearXNG regularly, as its updates fix search engines whose pages have
+changed. The MCP server for OpenCode's web search is pinned to a version instead
+(see [OpenCode's web search](#opencodes-web-search)).
 
 Running containers of the supporting services are recreated with the new images
 the next time an agent starts.

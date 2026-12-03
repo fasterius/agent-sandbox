@@ -4,10 +4,10 @@
 # `SANDBOX_DIR`
 
 # Prints the personal instruction files that exist, followed by a description of
-# the sandbox for the architecture and egress mode
+# the sandbox for the architecture, egress mode and web search
 generate_instructions() {
-    local arch="$1" egress="$2" platform other_arch source
-    shift 2
+    local arch="$1" egress="$2" search="$3" platform other_arch source
+    shift 3
     case "$arch" in
         arm64) platform="linux-aarch64" other_arch="amd64" ;;
         amd64) platform="linux-64" other_arch="arm64" ;;
@@ -23,5 +23,8 @@ generate_instructions() {
     if [[ "$egress" != "open" ]]; then
         echo
         cat "$SANDBOX_DIR/instructions/egress-$egress.md"
+    elif [[ "$search" == true ]]; then
+        echo
+        cat "$SANDBOX_DIR/instructions/web-search.md"
     fi
 }

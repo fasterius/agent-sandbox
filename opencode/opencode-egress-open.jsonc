@@ -1,0 +1,24 @@
+// OpenCode's config for the `open` mode, mounted at
+// `/etc/opencode/egress-open.jsonc` and loaded through `OPENCODE_CONFIG`: web
+// search through the project's own SearXNG instance. The user's and project's
+// configs take precedence over this.
+{
+    "$schema": "https://opencode.ai/config.json",
+    "mcp": {
+        "search": {
+            "type": "remote",
+            "url": "http://searxng-mcp:3000/mcp",
+            "oauth": false,
+            // A search waits for its slowest engine, so allow more than the
+            // default 5 seconds
+            "timeout": 20000
+        }
+    },
+    // Only the search tool itself: `webfetch` already reads pages, and the
+    // other tools would only take up space in every request
+    "permission": {
+        "search_web_url_read": "deny",
+        "search_searxng_search_suggestions": "deny",
+        "search_searxng_instance_info": "deny"
+    }
+}

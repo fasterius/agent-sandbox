@@ -16,8 +16,13 @@
     },
     // Disable OpenCode's built-in web search (which goes through commercial
     // search APIs that link queries to an account); use the project's own
-    // SearXNG instance instead
+    // SearXNG instance instead. The built-in skill for editing OpenCode's own
+    // config is denied, as the config is managed by the sandbox, which also
+    // keeps it out of the skills list in every request
     "permission": {
-        "websearch": "deny"
+        "websearch": "deny",
+        "skill": {
+            "customize-opencode": "deny"
+        }
     }
 }

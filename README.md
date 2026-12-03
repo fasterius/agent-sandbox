@@ -18,7 +18,8 @@ These are the problems that this sandbox attempts to solve:
 Briefly, this sandbox is built using Docker, which isolates the agents from the
 rest of the host. Two agents are supported: [Claude
 Code](https://github.com/anthropics/claude-code), and
-[OpenCode](https://opencode.ai) with a local model.
+[OpenCode](https://opencode.ai) with a local model. The [Reference](#reference)
+has a diagram of how it all fits together.
 
 These are not the only potential issues with agents, and the sandbox only covers
 some of them. In particular:
@@ -158,6 +159,34 @@ the following sections:
 - [Egress modes](#egress-modes)
 - [Git](#git)
 - [Maintenance](#maintenance)
+
+This diagram shows how the parts fit together: what the agent can see of your
+computer, and how it reaches its model and the internet in each mode.
+
+```mermaid
+flowchart TB
+    subgraph host["Your computer"]
+        project["Project directory"]
+        home["Sandbox home<br/>(one per project and agent)"]
+        config["Config, instructions,<br/>git settings and hooks"]
+        llama["llama-server"]
+        subgraph docker["Containers"]
+            agent["Agent<br/>(Claude Code or OpenCode)"]
+            proxy["Proxy<br/>(Claude Code, closed mode)"]
+            fwd["Forwarder<br/>(OpenCode, both modes)"]
+            search["Web search<br/>(OpenCode, open mode)"]
+        end
+    end
+    anthropic["Anthropic API"]
+    internet["The internet"]
+    project -- read-write --> agent
+    home -- read-write --> agent
+    config -- read-only --> agent
+    agent --> proxy ---> anthropic
+    agent --> fwd --> llama
+    agent --> search ---> internet
+    agent -. open mode .-> internet
+```
 
 ### Agents
 
